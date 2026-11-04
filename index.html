@@ -176,6 +176,40 @@
             margin-bottom: 0;
         }
 
+        .check-label {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            background: #e9ecef;
+            padding: 10px 12px;
+            border-radius: 4px;
+            cursor: pointer;
+            font-size: 12px;
+            margin-bottom: 0;
+        }
+
+        .check-label input {
+            width: 18px;
+            height: 18px;
+            margin: 0;
+        }
+
+        .ayuda.alerta {
+            color: var(--danger);
+            font-weight: 600;
+        }
+
+        .etiqueta-comparte {
+            display: inline-block;
+            font-size: 10px;
+            font-weight: 700;
+            background: #fff3cd;
+            color: #856404;
+            padding: 1px 6px;
+            border-radius: 3px;
+            margin-top: 3px;
+        }
+
         .btn-primary {
             background: var(--primary);
             color: white;
@@ -370,7 +404,7 @@
             <span class="titulo-rider">Rider</span>
             <input type="text" id="nombre-agrupacion" class="input-agrupacion" placeholder="Nombre de la agrupación" oninput="actualizarTodo()" aria-label="Nombre de la agrupación">
         </div>
-        <span class="version">v2.4</span>
+        <span class="version">v2.5</span>
     </header>
 
     <div class="main-layout">
@@ -397,10 +431,14 @@
                     <div class="form-group">
                         <label>Alineación</label>
                         <div class="radio-group">
-                            <label class="radio-label"><input type="radio" name="alineacion" value="Centro" checked> Centro</label>
-                            <label class="radio-label"><input type="radio" name="alineacion" value="Izquierda"> Izquierda</label>
-                            <label class="radio-label"><input type="radio" name="alineacion" value="Derecha"> Derecha</label>
+                            <label class="radio-label"><input type="radio" name="alineacion" value="Centro" checked onclick="avisoComparte()"> Centro</label>
+                            <label class="radio-label"><input type="radio" name="alineacion" value="Izquierda" onclick="avisoComparte()"> Izquierda</label>
+                            <label class="radio-label"><input type="radio" name="alineacion" value="Derecha" onclick="avisoComparte()"> Derecha</label>
                         </div>
+                    </div>
+                    <div class="form-group" id="grupo-comparte">
+                        <label class="check-label"><input type="checkbox" id="comparte-nivel" onchange="avisoComparte()"> Compartir nivel con la fila anterior</label>
+                        <p class="ayuda" id="ayuda-comparte">Queda a la misma distancia del director que la fila anterior. Úsalo con una fila a la Izquierda y la otra a la Derecha.</p>
                     </div>
                 </div>
 
@@ -508,7 +546,8 @@
             tipo,
             sillas: aNumero(f && f.sillas),
             atriles: aNumero(f && f.atriles),
-            alineacion: tipo === 'percusion' ? 'Centro' : alineacion
+            alineacion: tipo === 'percusion' ? 'Centro' : alineacion,
+            comparte: tipo !== 'percusion' && !!(f && f.comparte)
         };
     }
 
@@ -529,6 +568,32 @@
         document.getElementById('opciones-geometria').style.display = esPercusion ? 'none' : 'block';
         document.getElementById('cantidades-vientos').style.display = esPercusion ? 'none' : 'grid';
         document.getElementById('cantidades-percusion').style.display = esPercusion ? 'grid' : 'none';
+        avisoComparte();
+    }
+
+    // Posición que tendría la fila del formulario (la que se edita o una nueva al final)
+    function posicionFormulario() {
+        const editIndex = parseInt(document.getElementById('edit-index').value, 10);
+        return (editIndex >= 0 && editIndex < listaFilas.length) ? editIndex : listaFilas.length;
+    }
+
+    function avisoComparte() {
+        const casilla = document.getElementById('comparte-nivel');
+        const ayuda = document.getElementById('ayuda-comparte');
+        const posible = hayVientoAntes(posicionFormulario());
+        casilla.disabled = !posible;
+        if (!posible) casilla.checked = false;
+
+        const alineacion = document.querySelector('input[name="alineacion"]:checked').value;
+        ayuda.classList.remove('alerta');
+        if (!posible) {
+            ayuda.innerText = 'Disponible desde la segunda fila de vientos.';
+        } else if (casilla.checked && alineacion === 'Centro') {
+            ayuda.innerText = 'Ojo: al centro se montará sobre la fila anterior. Elige Izquierda o Derecha.';
+            ayuda.classList.add('alerta');
+        } else {
+            ayuda.innerText = 'Queda a la misma distancia del director que la fila anterior. Úsalo con una fila a la Izquierda y la otra a la Derecha.';
+        }
     }
 
     function resetFormulario() {
@@ -539,6 +604,7 @@
         document.getElementById('cant-atriles-percusion').value = "4";
         document.querySelectorAll('input[name="tipo-fila"]')[0].checked = true;
         document.querySelectorAll('input[name="alineacion"]')[0].checked = true;
+        document.getElementById('comparte-nivel').checked = false;
         document.getElementById('edit-index').value = "-1";
         document.getElementById('form-title').innerText = "Configurar Fila";
         document.getElementById('btn-guardar-fila').innerText = "Insertar al Plano";
@@ -567,7 +633,8 @@
 
         const alineacion = tipo === 'percusion' ? 'Centro' : document.querySelector('input[name="alineacion"]:checked').value;
         const editIndex = parseInt(document.getElementById('edit-index').value, 10);
-        const datos = { nombre, tipo, sillas, atriles, alineacion };
+        const comparte = tipo !== 'percusion' && document.getElementById('comparte-nivel').checked;
+        const datos = { nombre, tipo, sillas, atriles, alineacion, comparte };
 
         if (editIndex >= 0 && editIndex < listaFilas.length) {
             listaFilas[editIndex] = datos;
@@ -595,7 +662,9 @@
             document.querySelector(`input[name="alineacion"][value="${fila.alineacion}"]`).checked = true;
         }
 
+        document.getElementById('comparte-nivel').checked = !!fila.comparte;
         document.getElementById('edit-index').value = idx;
+        avisoComparte();
         document.getElementById('form-title').innerText = "Editando: " + fila.nombre;
         document.getElementById('btn-guardar-fila').innerText = "Guardar Cambios";
         document.getElementById('btn-cancelar').style.display = "block";
@@ -669,36 +738,50 @@
         return lista;
     }
 
+    // Devuelve el nivel de cada fila (1 = la más cercana al director)
+    function calcularNiveles() {
+        const niveles = [];
+        let nivelViento = 0;
+        listaFilas.forEach((f, i) => {
+            if (f.tipo === 'percusion') return;
+            if (!(f.comparte && nivelViento > 0)) nivelViento++;
+            niveles[i] = nivelViento;
+        });
+        // Cada fila de percusión va en su propio nivel, detrás de todos los vientos
+        let nivelPercusion = Math.max(nivelViento, 1);
+        listaFilas.forEach((f, i) => {
+            if (f.tipo === 'percusion') niveles[i] = ++nivelPercusion;
+        });
+        return niveles;
+    }
+
+    // ¿Hay una fila de vientos antes de esta posición con la cual compartir nivel?
+    function hayVientoAntes(idx) {
+        return listaFilas.slice(0, idx).some(f => f.tipo !== 'percusion');
+    }
+
     function dibujarPlano(svg) {
         const partes = [];
 
         // Podio del director (fijo)
         partes.push(`<rect x="375" y="460" width="50" height="35" fill="none" stroke="#000000" stroke-width="1.5"/><text x="400" y="482" ${FUENTE} font-size="11" font-weight="700" text-anchor="middle">DIR</text>`);
 
-        const totalVientos = listaFilas.filter(f => f.tipo !== 'percusion').length;
-        const totalNiveles = listaFilas.length;
-        // Con muchas filas se acercan entre sí (entre 50 y 70 de separación)
-        const S = Math.max(50, Math.min(70, 350 / Math.max(totalNiveles, 1)));
+        // Nivel (distancia al director) de cada fila.
+        // Una fila que "comparte nivel" queda a la misma distancia que la fila de vientos anterior.
+        const niveles = calcularNiveles();
+        const nivelMaximo = niveles.length ? Math.max(...niveles) : 0;
+        // Con muchos niveles se acercan entre sí (entre 50 y 70 de separación)
+        const S = Math.max(50, Math.min(70, 350 / Math.max(nivelMaximo, 1)));
 
-        let nivelViento = 0, nivelPercusion = 0;
-
-        // Profundidad de la última fila en arco (para que las rectas no la atraviesen)
+        // Nivel de arco más lejano (para que las filas rectas no lo atraviesen)
         let ultimoArco = 0;
-        listaFilas.forEach(f => { if (f.tipo === 'arco') ultimoArco = listaFilas.filter(g => g.tipo !== 'percusion').indexOf(f) + 1; });
+        listaFilas.forEach((f, i) => { if (f.tipo === 'arco') ultimoArco = Math.max(ultimoArco, niveles[i]); });
 
         // Todas las filas de un mismo nivel quedan a la misma altura que la punta del arco
         const alturaNivel = prof => 500 - (70 + prof * S);
 
-        listaFilas.forEach(fila => {
-            let prof;
-            if (fila.tipo === 'percusion') {
-                nivelPercusion++;
-                // Cada fila de percusión va en su propio nivel, detrás de los vientos
-                prof = (totalVientos > 0 ? totalVientos : 1) + nivelPercusion;
-            } else {
-                nivelViento++;
-                prof = nivelViento;
-            }
+        listaFilas.forEach((fila, idxFila) => {
+            const prof = niveles[idxFila];
 
             if (fila.tipo === 'percusion') {
                 const y = alturaNivel(prof);
@@ -717,8 +800,8 @@
                 const rSilla = 70 + (prof * S);
                 const rAtril = rSilla - 18;
                 let angI = 200, angF = 340;
-                if (fila.alineacion === 'Izquierda') { angI = 195; angF = 270; }
-                if (fila.alineacion === 'Derecha') { angI = 270; angF = 345; }
+                if (fila.alineacion === 'Izquierda') { angI = 195; angF = 265; }
+                if (fila.alineacion === 'Derecha') { angI = 275; angF = 345; }
 
                 const angCentral = (angI + angF) / 2;
                 const radTxt = angCentral * Math.PI / 180;
@@ -750,7 +833,7 @@
                 let media = 250;
                 if (ultimoArco > prof) {
                     const r = 70 + prof * S, rSig = 70 + (prof + 1) * S;
-                    media = Math.min(media, Math.sqrt(rSig * rSig - r * r) - 12);
+                    media = Math.min(media, Math.sqrt(rSig * rSig - r * r) - 24);
                 }
                 let inX = 400 - media, fiX = 400 + media;
                 if (fila.alineacion === 'Izquierda') { inX = 400 - media; fiX = 390; }
@@ -806,7 +889,7 @@
                     : `${fila.tipo.toUpperCase()} (${fila.alineacion}) · ${fila.sillas} sillas · ${fila.atriles} atriles`;
                 return `
                 <div class="fila-item${idx === editIndex ? ' editando' : ''}">
-                    <div><strong>${esc(fila.nombre)}</strong><br><small>${detalle}</small></div>
+                    <div><strong>${esc(fila.nombre)}</strong><br><small>${detalle}</small>${fila.comparte && hayVientoAntes(idx) ? '<br><span class="etiqueta-comparte">↔ Comparte nivel con la anterior</span>' : ''}</div>
                     <div class="fila-actions">
                         <button class="btn-action btn-edit" onclick="editarFila(${idx})">Editar</button>
                         <button class="btn-action btn-del" onclick="eliminarFila(${idx})">Eliminar</button>
@@ -855,6 +938,7 @@
             </tr>` : ''}
         `;
 
+        avisoComparte();
         guardarLocal();
     }
 
