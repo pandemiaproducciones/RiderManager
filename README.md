@@ -2,7 +2,7 @@
 
 Aplicación web para armar el **rider técnico y plano de escenario** de una banda o agrupación sinfónica. Funciona en el navegador, en computador o celular, sin instalar nada.
 
-Hecho por **Pandemia Producciones** para el Programa Departamental de Bandas de Caldas.
+Hecho por **Pandemia Producciones**.
 
 ## Qué hace
 
